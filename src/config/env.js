@@ -23,8 +23,9 @@ const envSchema = z.object({
     .min(16, 'OTP_HMAC_SECRET must be at least 16 characters')
     .default('tahoun-dev-otp-hmac-secret-change-in-production-32chars'),
 
-  // Email Delivery: Resend HTTP API (recommended for Render/cloud free tiers) OR SMTP
+  // Email Delivery: Resend or Brevo HTTP API, or SMTP
   RESEND_API_KEY: z.string().optional().default(''),
+  BREVO_API_KEY: z.string().optional().default(''),
   SMTP_HOST: z.string().default('smtp.gmail.com'),
   SMTP_PORT: z.coerce.number().int().positive().default(465),
   SMTP_SECURE: z
@@ -78,6 +79,7 @@ const smtpUser = (env.SMTP_USER || env.GMAIL_USER || '').trim();
 const smtpPass = (env.SMTP_PASS || env.GMAIL_APP_PASSWORD || '').trim();
 
 export const isResendConfigured = Boolean(env.RESEND_API_KEY.trim());
+export const isBrevoConfigured = Boolean(env.BREVO_API_KEY.trim());
 export const isSmtpConfigured = Boolean(smtpUser && smtpPass);
 export const smtpCredentials = { user: smtpUser, pass: smtpPass };
 

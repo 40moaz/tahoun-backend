@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 import { env } from './env.js';
 
+const mongoCache =
+  globalThis.__tahounMongoCache ||
+  (globalThis.__tahounMongoCache = { conn: null, promise: null });
+
 export async function connectDatabase(customUri) {
   const uri = (customUri || env.MONGODB_URI || '').trim();
 
@@ -12,19 +16,38 @@ export async function connectDatabase(customUri) {
 
   mongoose.set('strictQuery', true);
 
-  await mongoose.connect(uri, {
-    maxPoolSize: 20,
-    serverSelectionTimeoutMS: 8000,
-    socketTimeoutMS: 45000,
-  });
+  if (mongoose.connection.readyState === 1) {
+    mongoCache.conn = mongoose.connection;
+    return mongoCache.conn;
+  }
 
-  return mongoose.connection;
+  if (!mongoCache.promise) {
+    mongoCache.promise = mongoose
+      .connect(uri, {
+        maxPoolSize: 10,
+        serverSelectionTimeoutMS: 8000,
+        socketTimeoutMS: 45000,
+      })
+      .then(() => {
+        mongoCache.conn = mongoose.connection;
+        return mongoCache.conn;
+      })
+      .catch((error) => {
+        mongoCache.conn = null;
+        mongoCache.promise = null;
+        throw error;
+      });
+  }
+
+  return mongoCache.promise;
 }
 
 export async function disconnectDatabase() {
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
   }
+  mongoCache.conn = null;
+  mongoCache.promise = null;
 }
 
 export function getDatabaseStatus() {

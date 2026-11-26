@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 import {
   env,
   isProd,
+  isBrevoConfigured,
   isResendConfigured,
   isSmtpConfigured,
   isTelegramConfigured,
@@ -66,10 +67,10 @@ function buildOtpHtml({ heading, intro, code, highlightNote }) {
   </div>`;
 }
 
-async function deliverEmail({ to, subject, html }) {
+export async function deliverEmail({ to, subject, html }) {
   const from = env.MAIL_FROM || smtpCredentials.user || 'Tahoun Store <onboarding@resend.dev>';
 
-  // 1. Prefer Resend HTTP API when configured (works on Render/Vercel/all clouds without SMTP port issues)
+  // 1. Prefer Resend HTTP API when configured (works on Vercel/clouds without SMTP port issues)
   if (isResendConfigured) {
     let response;
     try {
@@ -112,7 +113,56 @@ async function deliverEmail({ to, subject, html }) {
     return { mode: 'resend' };
   }
 
-  // 2. Fallback to Nodemailer SMTP when configured
+  // 2. Use Brevo HTTP API when configured; it works without opening SMTP ports.
+  if (isBrevoConfigured) {
+    if (/@resend\.dev\b/i.test(from)) {
+      throw new AppError(
+        'MAIL_FROM uses @resend.dev, which is not valid for Brevo. Set MAIL_FROM to an email sender verified in Brevo.',
+        503
+      );
+    }
+
+    const senderMatch = from.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/);
+    const sender = senderMatch
+      ? {
+          name: senderMatch[1].replace(/^["']|["']$/g, '').trim(),
+          email: senderMatch[2].trim(),
+        }
+      : { name: '', email: from.trim() };
+
+    let response;
+    try {
+      response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': env.BREVO_API_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: to }],
+          subject,
+          htmlContent: html,
+        }),
+      });
+    } catch (networkErr) {
+      console.error('❌ Brevo Network Error:', networkErr?.message || networkErr);
+      throw new AppError('تعذر الاتصال بخدمة إرسال البريد الإلكتروني (Brevo).', 502);
+    }
+
+    if (!response.ok) {
+      const errBody = await response.text().catch(() => '');
+      console.error(`❌ Brevo API Error (${response.status}):`, errBody);
+      const detail =
+        response.status === 401 || response.status === 403
+          ? 'مفتاح BREVO_API_KEY غير صحيح أو لا يملك صلاحية إرسال البريد.'
+          : 'تعذر إرسال البريد الإلكتروني عبر Brevo. تحقق من بيانات المرسل وإعدادات الحساب.';
+      throw new AppError(detail, 502);
+    }
+    return { mode: 'brevo' };
+  }
+
+  // 3. Fallback to Nodemailer SMTP when configured
   const transporter = getTransporter();
   if (transporter) {
     try {
@@ -132,10 +182,10 @@ async function deliverEmail({ to, subject, html }) {
     }
   }
 
-  // 3. In production, require an active email provider
+  // 4. In production, require an active email provider
   if (isProd) {
     throw new AppError(
-      'خدمة إرسال البريد الإلكتروني غير مهيأة على الخادم. يرجى ضبط RESEND_API_KEY أو إعدادات SMTP.',
+      'خدمة إرسال البريد الإلكتروني غير مهيأة على الخادم. يرجى ضبط RESEND_API_KEY أو BREVO_API_KEY أو إعدادات SMTP.',
       503
     );
   }

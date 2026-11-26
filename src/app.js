@@ -18,13 +18,18 @@ export function createApp() {
   app.use(helmet());
 
   const allowedOrigins = env.ALLOWED_ORIGIN.split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        const normalizedOrigin = origin?.replace(/\/+$/, '');
+        if (
+          !origin ||
+          allowedOrigins.includes('*') ||
+          allowedOrigins.includes(normalizedOrigin)
+        ) {
           return callback(null, true);
         }
         return callback(new Error(`Origin not allowed by CORS: ${origin}`));

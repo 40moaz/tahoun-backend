@@ -7,6 +7,7 @@ npm-debug.log*
 node_modules
 
 # Environment variables
+.env*
 .env
 .env.local
 .env.development.local

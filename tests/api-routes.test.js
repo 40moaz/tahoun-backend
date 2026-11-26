@@ -5,6 +5,12 @@ import test, { afterEach, describe, it, mock } from 'node:test';
 import request from 'supertest';
 
 process.env.NODE_ENV = 'test';
+process.env.RESEND_API_KEY = '';
+process.env.BREVO_API_KEY = '';
+process.env.SMTP_USER = '';
+process.env.SMTP_PASS = '';
+process.env.GMAIL_USER = '';
+process.env.GMAIL_APP_PASSWORD = '';
 
 const { createApp } = await import('../src/app.js');
 const { Category } = await import('../src/models/Category.js');

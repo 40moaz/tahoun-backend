@@ -4,6 +4,7 @@ import {
   env,
   isCloudinaryConfigured,
   isProd,
+  isBrevoConfigured,
   isResendConfigured,
   isSmtpConfigured,
   isTelegramConfigured,
@@ -23,11 +24,13 @@ async function start() {
 
     const mailMode = isResendConfigured
       ? 'Resend API'
-      : isSmtpConfigured
-        ? `SMTP (${env.SMTP_HOST})`
-        : isProd
-          ? 'NOT CONFIGURED'
-          : 'Local Terminal (OTP codes printed here)';
+      : isBrevoConfigured
+        ? 'Brevo HTTP API'
+        : isSmtpConfigured
+          ? `SMTP (${env.SMTP_HOST})`
+          : isProd
+            ? 'NOT CONFIGURED'
+            : 'Local Terminal (OTP codes printed here)';
 
     const uploadMode = isCloudinaryConfigured
       ? 'Cloudinary'
